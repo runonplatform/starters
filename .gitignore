@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build outputs
+.next/
+.output/
+.nuxt/
+.nitro/
+.tanstack/
+.astro/
+.svelte-kit/
+.react-router/
+dist/
+build/
+
+# local files
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
