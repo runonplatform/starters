@@ -1,0 +1,60 @@
+# Keeps every starter on the latest release of its framework, by itself.
+#
+# Once a week each starter's dependencies are moved to their newest releases
+# (or, where a new major version does not yet fit the rest, the newest
+# within the versions it is on) and the starter is then installed, built
+# and run exactly as the platform runs it. Only a starter that still serves
+# its page is committed. One that does not is left as it was, so new sites
+# keep getting the last version that worked, and the failed run says what
+# broke.
+name: Refresh starters
+
+on:
+  schedule:
+    - cron: '17 18 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # One starter failing must not stop the others, and they commit in turn.
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { folder: nextjs, text: 'Next.js app is running', start: 'npm start' }
+          - { folder: tanstack-start, text: 'TanStack Start app is running', start: 'node .output/server/index.mjs' }
+          - { folder: astro, text: 'Astro app is running', start: 'node ./dist/server/entry.mjs' }
+          - { folder: nuxt, text: 'Nuxt app is running', start: 'node .output/server/index.mjs' }
+          - { folder: sveltekit, text: 'SvelteKit app is running', start: 'node build' }
+          - { folder: react-router, text: 'React Router app is running', start: 'npm start' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          # The Node new sites are made with.
+          node-version: 24
+      - name: Move to the newest releases that build and run as the platform runs them
+        run: .github/scripts/refresh.sh "${{ matrix.folder }}" "${{ matrix.text }}" ${{ matrix.start }}
+      - name: Commit it if anything changed
+        run: |
+          git add -- "${{ matrix.folder }}/package.json" "${{ matrix.folder }}/package-lock.json"
+          if git diff --cached --quiet; then
+            echo "${{ matrix.folder }} is already on the latest releases."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "${{ matrix.folder }}: update to the latest releases"
+          git pull --rebase origin main
+          git push origin HEAD:main
